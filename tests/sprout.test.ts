@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import { pickLang } from '../hooks/i18n'
-import { clip, costOf, dotBarHeight, dotBarSvg, dotBarWidth, gitMarks, todoSteps, treeRows } from '../hooks/model'
+import { clip, costOf, dotBarHeight, dotBarSvg, dotBarWidth, fileIconSvg, gitMarks, todoSteps, treeRows } from '../hooks/model'
 
 const BAND = {
   plugin: 'sprout',
@@ -92,6 +92,8 @@ test('a running agent shows in the band, with its steps, files and the pane', as
   for (const surface of ['desktop', 'terminal'] as const) {
     const band = await $.ui.mount({ ...BAND, surface })
     expect(await band.find({ type: 'Text', text: '1 agent en cours' })).toBeDefined()
+    // First in the chain (the test's stub is beneath): no rule above our row.
+    expect(await band.find({ key: 'sprout-rule' })).toBeUndefined()
     // Another mod's band content is kept below ours.
     expect(await band.find({ type: 'Text', text: 'engine' })).toBeDefined()
     // Desktop draws the dot bar as SVG; the terminal has no Svg and draws half blocks.
@@ -146,18 +148,84 @@ test('without reported steps, a running bar shows the context fill', async ($, o
 
 test('the pane stays under the engine drawing limit, however wide and however many agents', async ($, on) => {
   await session($, on)
-  for (const d of ['Crowd1', 'Crowd2', 'Crowd3', 'Crowd4', 'Crowd5', 'Crowd6']) {
+  // Six running cards, three more agents folded into lines, all unfolded.
+  for (let n = 1; n <= 9; n++) {
+    const d = 'Crowd' + n
     await spawn($, d, 'tu-' + d)
     await step($, d)
     await ($ as any).tool.call({ tool: 'mcp__sprout__step', agentId: d, done: 1, total: 5, note: 'reading' })
   }
+  // The fullest tree: 500 files (all sprout keeps) of mixed kinds, in many folders, written by several agents, git-marked.
+  const kinds = ['ts', 'js', 'py', 'json', 'md', 'sql', 'css', 'html', 'rs', 'cs', 'xml', 'yaml']
+  for (let i = 0; i < 500; i++) {
+    const path = `C:/work/src/module${i % 40}/component_with_a_long_name_${i}.${kinds[i % kinds.length]}`
+    await ($ as any).tool.call({ tool: 'Write', agentId: 'Crowd' + (1 + (i % 9)), file_path: path, content: 'x' })
+    await ($ as any).tool.call({ tool: 'Read', agentId: 'Crowd' + (1 + ((i + 1) % 9)), file_path: path })
+  }
+  // A drawing holds 100,000 characters of texts (children, labels, alts), the SVG sources counted with them.
+  const texts = (x: any): number =>
+    typeof x === 'string'
+      ? x.length
+      : Array.isArray(x)
+        ? x.reduce((n, c) => n + texts(c), 0)
+        : x && typeof x === 'object'
+          ? texts(x.props?.source) + texts(x.props?.label) + texts(x.props?.alt) + texts(x.children)
+          : 0
   for (const bodyColumns of [30, 60, 100, 200]) {
     const pane = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns }, surface: 'desktop' })
-    const svgs = await pane.findAll({ type: 'Svg' })
+    // Folded, agents unfolded, files unfolded.
+    const sizes = [texts(await pane.drawn())]
+    await pane.press({ key: 'agents-more' })
+    sizes.push(texts(await pane.drawn()))
+    await pane.press({ key: 'files-more' })
+    sizes.push(texts(await pane.drawn()))
+    // Unfolded, the tree shows past its first 60 rows.
+    const rows = (await pane.findAll({ type: 'Box' })).filter(b => String(b.key).startsWith('file-')).length
+    // Folded again for the next width (the state outlives the pane).
+    await pane.press({ key: 'files-more' })
+    await pane.press({ key: 'agents-more' })
     await pane.unmount()
-    // The drawing is capped at 100,000 characters; the SVG sources are by far its largest part.
-    expect(svgs.reduce((sum, x) => sum + String(x.props.source).length, 0)).toBeLessThan(80_000)
+    expect(Math.max(...sizes)).toBeLessThan(100_000)
+    expect([bodyColumns, rows > 60]).toEqual([bodyColumns, true])
   }
+})
+
+test('unfolded, the files keep their pictograms while the drawing has room', async ($, on) => {
+  await session($, on)
+  await spawn($, 'Lecture', 'tu1')
+  for (let i = 0; i < 100; i++) await ($ as any).tool.call({ tool: 'Read', agentId: 'ag1', file_path: `C:/work/src/file${i}.ts` })
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await pane.press({ key: 'files-more' })
+  const icons = (await pane.findAll({ type: 'Svg' })).filter(s => String(s.props.alt).startsWith('file')).length
+  await pane.unmount()
+  expect(icons).toBe(100)
+})
+
+test('four cards, every running agent kept up to six, the rest folded into compact lines', async ($, on) => {
+  await session($, on)
+  for (let i = 1; i <= 9; i++) await spawn($, 'Crowd' + i, 'tu-c' + i)
+  // Two finished, seven running: six running cards, the seventh and the two finished folded.
+  for (const id of ['Crowd1', 'Crowd2']) await $.turn.complete({ turnId: 't-' + id, agentId: id, reason: 'answer', answer: 'ok', durationMs: 900, isAborted: false })
+  const cards = async (pane: any) => (await pane.findAll({ type: 'Box' })).filter((b: any) => String(b.key).startsWith('card-')).length
+  const lines = async (pane: any) => (await pane.findAll({ type: 'Box' })).filter((b: any) => String(b.key).startsWith('line-')).length
+  const toggle = async (pane: any) => (await pane.find({ key: 'agents-more' }))?.props.label
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await cards(pane)).toBe(6)
+  expect(await lines(pane)).toBe(0)
+  expect(await toggle(pane)).toBe('+ 3 autres agents ›')
+  await pane.press({ key: 'agents-more' })
+  expect(await lines(pane)).toBe(3)
+  expect(await pane.find({ key: 'line-Crowd1' })).toBeDefined()
+  expect(await toggle(pane)).toBe('3 autres agents ‹')
+  await pane.press({ key: 'agents-more' })
+  expect(await lines(pane)).toBe(0)
+  await pane.unmount()
+  // Once all are done, four cards and five lines behind the toggle.
+  for (let i = 3; i <= 9; i++) await $.turn.complete({ turnId: 't' + i, agentId: 'Crowd' + i, reason: 'answer', answer: 'ok', durationMs: 900, isAborted: false })
+  const later = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await cards(later)).toBe(4)
+  expect(await toggle(later)).toBe('+ 5 autres agents ›')
+  await later.unmount()
 })
 
 test('a card bar follows the pane width, within bounds', async ($, on) => {
@@ -171,7 +239,7 @@ test('a card bar follows the pane width, within bounds', async ($, on) => {
   }
   expect(await barWidth(60)).toBe(dotBarWidth(78))
   expect(await barWidth(100)).toBe(dotBarWidth(130))
-  expect(await barWidth(10)).toBe(dotBarWidth(40))
+  expect(await barWidth(10)).toBe(dotBarWidth(30))
   expect(await barWidth(300)).toBe(dotBarWidth(220))
 })
 
@@ -305,6 +373,21 @@ test('the magnifier opens a search that filters the tree as you type', async ($,
   }
 })
 
+test('a file only read, already changed in git, gets its mark at once', async ($, on) => {
+  on('process.run', ($: any, e: any) => {
+    const out = e.argv[1] === 'rev-parse' ? 'C:/work\n' : ' M docs/a.md\0'
+    return { value: { exitCode: 0, stdout: out, stderr: '' } } as any
+  })
+  const clock = await session($, on)
+  await spawn($, 'Lecture', 'tu1')
+  await ($ as any).tool.call({ tool: 'Read', agentId: 'ag1', file_path: 'C:/work/docs/a.md' })
+  // git runs in the background: let it finish.
+  await clock.settle()
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await pane.find({ type: 'Text', text: 'M' })).toBeDefined()
+  await pane.unmount()
+})
+
 test('git status marks the touched files that changed', async ($, on) => {
   on('process.run', ($: any, e: any) => {
     const out = e.argv[1] === 'rev-parse' ? 'C:/work\n' : ' M docs/a.md\0?? new.md\0R  b.md\0old.md\0'
@@ -318,6 +401,10 @@ test('git status marks the touched files that changed', async ($, on) => {
   const pane = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect(await pane.find({ type: 'Text', text: 'M' })).toBeDefined()
   expect(await pane.find({ type: 'Text', text: 'U' })).toBeDefined()
+  // The legend names only the marks in the tree.
+  expect(await pane.find({ type: 'Text', text: 'modifié' })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: 'non suivi' })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: 'supprimé' })).toBeUndefined()
   await pane.unmount()
 })
 
@@ -434,4 +521,17 @@ test('an agent that never calls step gets its steps from its todo list', () => {
 test('clip cuts a text to its maximum, ellipsis included', () => {
   expect(clip('x'.repeat(80), 60)).toBe('x'.repeat(59) + '…')
   expect(clip('court', 60)).toBe('court')
+})
+
+test('a file pictogram follows its extension, or the bare name itself', () => {
+  const colour = (name: string) => /stroke="(#[0-9a-f]{6})"/.exec(fileIconSvg(name))?.[1]
+  expect(colour('trades.js')).toBe('#e3c23a')
+  expect(colour('Supabase.TS')).toBe('#4f8fe0')
+  expect(colour('ZIMPORT.src')).toBe('#3fae9f')
+  expect(colour('workflow.py')).toBe('#9a6fe0')
+  expect(fileIconSvg('Dockerfile')).toBe(fileIconSvg('x.dockerfile'))
+  expect(fileIconSvg('.env.local')).toBe(fileIconSvg('app.toml'))
+  expect(fileIconSvg('package-lock.json')).toBe(fileIconSvg('yarn.lock'))
+  // Anything unknown gets the plain page.
+  expect(fileIconSvg('notes.unknownext')).toBe(fileIconSvg('LICENSE'))
 })

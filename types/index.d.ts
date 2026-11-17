@@ -55,6 +55,10 @@ declare module 'claude-code' {
       query: string
       /** Whether the search field is open (the magnifier toggles it). */
       searching: boolean
+      /** Whether the agents beyond the cards show, as compact lines. */
+      expanded: boolean
+      /** Whether the file tree shows past its first rows. */
+      allFiles: boolean
       /** Git status of changed files in the session folder, by lower-cased absolute path. */
       git: Record<string, "M" | "A" | "U" | "D">
     }

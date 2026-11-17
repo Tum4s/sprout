@@ -47,13 +47,13 @@ sprout stays out of sight until a subagent runs.
 
 Open it with **Agents ›** or `/sprout`. `/sprout clear` empties it.
 
-- **One card per agent**, outlined in its status colour, under *Running* or *Finished*: task, model, steps, tokens, cost, duration.
+- **One card per agent**, outlined in its status colour, under *Running* or *Finished*: task, model, steps, tokens, cost, duration. Four cards at most, except that every running agent keeps its own (up to six); **+ N more agents** unfolds the others as compact lines.
 - **Session totals** in four tiles: agents, total cost, tokens, time.
 - **Hover** a card (desktop) to see a finished agent's full answer, or a running one's type and start time.
 - **A mascot** per agent: walking while it runs, green when done, red on failure.
-- **Used files**: every file the agents read (○) or wrote (●), as a tree.
+- **Used files**: every file the agents read or wrote, as a tree, each with a pictogram of its kind (code, markup, data, config…). A file only read is drawn in grey, a written one at full strength (the terminal marks read ○ and written ●). The first 60 rows show; **+ N more** unfolds the rest, as far as the pane's drawing room goes (a dot replaces the pictogram once room runs short).
 - **Filter** on one agent with **N files ›**, or **search** with the magnifier: the tree filters as you type.
-- **Git marks** in a repository: M modified, A added, U untracked, D deleted.
+- **Git marks** in a repository: M edited, A added, U untracked, D deleted. On the desktop, the tree's header names the marks it shows.
 - **Click** a file to attach it to your next message. **Double-click** to open it in Notepad.
 
 ## Install

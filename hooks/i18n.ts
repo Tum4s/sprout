@@ -32,7 +32,8 @@ const fr = {
   filesButton: (n: number, isPicked: boolean) => `${n} fichier${s(n)} ${isPicked ? '◂' : '›'}`,
   read: 'lu',
   written: 'écrit',
-  older: (n: number) => `+ ${n} agent${s(n)} plus ancien${s(n)}`,
+  gitMark: { M: 'modifié', A: 'ajouté', U: 'non suivi', D: 'supprimé' },
+  others: (n: number, isOpen: boolean) => (isOpen ? `${n} autre${s(n)} agent${s(n)} ‹` : `+ ${n} autre${s(n)} agent${s(n)} ›`),
   runningOf: (running: number, total: number) => `${running}/${total} en cours`,
   inTotal: (n: number) => `${n} au total`,
   tileCost: 'Coût total',
@@ -50,7 +51,10 @@ const fr = {
   attachedTag: 'joint',
   noMatch: (search: string) => `Aucun fichier ne contient « ${search} ».`,
   noFiles: 'Aucun fichier lu ou modifié par les agents.',
-  more: (n: number) => `+ ${n} autre${s(n)}`,
+  moreFiles: (n: number) => `+ ${n} autre${s(n)} ›`,
+  fewerFiles: 'replier ‹',
+  notShown: (n: number) => `+ ${n} non affiché${s(n)}`,
+  moreSearch: (n: number) => `+ ${n} autre${s(n)} : utilisez la recherche`,
   folder: 'dossier',
 }
 
@@ -77,7 +81,8 @@ const en: Words = {
   filesButton: (n: number, isPicked: boolean) => `${n} file${s(n)} ${isPicked ? '◂' : '›'}`,
   read: 'read',
   written: 'written',
-  older: (n: number) => `+ ${n} older agent${s(n)}`,
+  gitMark: { M: 'edited', A: 'added', U: 'untracked', D: 'deleted' },
+  others: (n: number, isOpen: boolean) => (isOpen ? `${n} more agent${s(n)} ‹` : `+ ${n} more agent${s(n)} ›`),
   runningOf: (running: number, total: number) => `${running}/${total} running`,
   inTotal: (n: number) => `${n} total`,
   tileCost: 'Total cost',
@@ -95,7 +100,10 @@ const en: Words = {
   attachedTag: 'attached',
   noMatch: (search: string) => `No file matches “${search}”.`,
   noFiles: 'No files read or changed by agents yet.',
-  more: (n: number) => `+ ${n} more`,
+  moreFiles: (n: number) => `+ ${n} more ›`,
+  fewerFiles: 'show less ‹',
+  notShown: (n: number) => `+ ${n} not shown`,
+  moreSearch: (n: number) => `+ ${n} more: use the search`,
   folder: 'folder',
 }
 

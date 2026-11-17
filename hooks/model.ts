@@ -325,3 +325,76 @@ const BOT: Record<AgentRun['status'], string> = {
 /** SVG source of the mascot for an agent's status, drawn on a 20x20 grid (scaled by the Svg's size). */
 export const botSvg = (status: AgentRun['status']): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20">${BOT[status]}</svg>`
+
+// --- File pictograms: a text-free glyph per family, its colour telling the language (desktop tree) ---
+
+const GLYPHS: Record<string, string> = {
+  code: '<path d="M4.5 4 1.5 7l3 3M9.5 4l3 3-3 3M8 2.5 6 11.5"/>',
+  shell: '<rect x="1.5" y="2.5" width="11" height="9" rx="1.5"/><path d="M4 5.5 6 7 4 8.5M7.5 9h2.5"/>',
+  markup: '<path d="M5 3.5 1.5 7 5 10.5M9 3.5 12.5 7 9 10.5"/>',
+  style: '<path d="M7 1.8C5 4.5 3.2 6.6 3.2 8.6a3.8 3.8 0 0 0 7.6 0c0-2-1.8-4.1-3.8-6.8z"/>',
+  data: '<path d="M5 2C3.6 2 3.6 3 3.6 4.2S3.4 6.5 2 7c1.4.5 1.6 1.6 1.6 2.8S3.6 12 5 12M9 2c1.4 0 1.4 1 1.4 2.2s.2 2.3 1.6 2.8c-1.4.5-1.6 1.6-1.6 2.8S10.4 12 9 12"/>',
+  config: '<circle cx="7" cy="7" r="2"/><path d="M7 1.5v1.8M7 10.7v1.8M1.5 7h1.8M10.7 7h1.8M3.1 3.1l1.3 1.3M9.6 9.6l1.3 1.3M3.1 10.9l1.3-1.3M9.6 4.4l1.3-1.3"/>',
+  db: '<ellipse cx="7" cy="3.5" rx="4.5" ry="1.8"/><path d="M2.5 3.5v7c0 1 2 1.8 4.5 1.8s4.5-.8 4.5-1.8v-7M2.5 7c0 1 2 1.8 4.5 1.8S11.5 8 11.5 7"/>',
+  doc: '<path d="M3 1.5h5.5l2.5 2.5v8.5H3z"/><path d="M5 7h4M5 9.5h4"/>',
+  table: '<rect x="1.5" y="2" width="11" height="10" rx="1.5"/><path d="M1.5 5.5h11M1.5 8.8h11M5.5 2v10"/>',
+  image: '<rect x="1.5" y="2" width="11" height="10" rx="1.5"/><circle cx="5" cy="5.5" r="1.1"/><path d="m1.8 11 3.7-3.5 2.5 2.3 1.8-1.6 2.4 2.3"/>',
+  git: '<circle cx="4" cy="3" r="1.4"/><circle cx="4" cy="11" r="1.4"/><circle cx="10.5" cy="5" r="1.4"/><path d="M4 4.4v5.2M10.5 6.4c0 2-2 2.6-6.5 3.4"/>',
+  lock: '<rect x="2.5" y="6" width="9" height="6.5" rx="1.5"/><path d="M4.5 6V4.2a2.5 2.5 0 0 1 5 0V6"/>',
+  box: '<path d="M7 1.5 12.5 4.2v5.6L7 12.5 1.5 9.8V4.2z"/><path d="M1.5 4.2 7 7l5.5-2.8M7 7v5.5"/>',
+  page: '<path d="M3.5 1.5h5l3 3v8h-8z" stroke-width="1.1"/><path d="M8.5 1.5v3h3" stroke-width="1.1"/>',
+}
+const GREY = '#9aa0a6'
+// [glyph, colour, extensions]: the most common file kinds in development, the colour near each language's own.
+const FILE_KINDS: [string, string, string][] = [
+  ['code', '#e3c23a', 'js jsx mjs cjs'],
+  ['code', '#4f8fe0', 'ts tsx mts cts'],
+  ['code', '#9a6fe0', 'py pyw'],
+  ['code', '#3fae9f', 'src'],
+  ['code', '#de7b4a', 'rs'],
+  ['code', '#4fb6d6', 'go'],
+  ['code', '#d8584a', 'java'],
+  ['code', '#b075e0', 'kt kts'],
+  ['code', '#5aa54c', 'cs'],
+  ['code', '#7d93b8', 'c h'],
+  ['code', '#5f86cc', 'cpp cc cxx hpp hh'],
+  ['code', '#cc4a4a', 'rb'],
+  ['code', '#8a8fd6', 'php'],
+  ['code', '#f0703e', 'swift'],
+  ['code', '#4fb3c8', 'dart'],
+  ['shell', '#7fb88f', 'sh bash zsh fish ps1 psm1 bat cmd'],
+  ['markup', '#e0633f', 'html htm'],
+  ['markup', '#d79a3e', 'xml xaml xsd'],
+  ['markup', '#4fb37f', 'vue svelte astro'],
+  ['style', '#4f8fe0', 'css'],
+  ['style', '#d36a9a', 'scss sass less'],
+  ['data', '#a46ee8', 'json jsonc json5 ipynb'],
+  ['config', GREY, 'yaml yml toml ini cfg conf properties env editorconfig'],
+  ['db', '#e0874a', 'sql db sqlite prisma'],
+  ['doc', '#8ea2bf', 'md mdx rst'],
+  ['doc', GREY, 'txt log'],
+  ['doc', '#d8584a', 'pdf'],
+  ['table', '#5aa54c', 'csv tsv xlsx xls'],
+  ['image', '#c58ad8', 'png jpg jpeg gif svg webp ico bmp'],
+  ['git', '#e0633f', 'gitignore gitattributes gitmodules'],
+  ['lock', GREY, 'lock'],
+  ['box', '#4f8fe0', 'dockerfile'],
+  ['box', '#b08a5a', 'zip tar gz 7z rar'],
+]
+const BY_EXT = new Map<string, [string, string]>()
+for (const [glyph, colour, exts] of FILE_KINDS) for (const ext of exts.split(' ')) BY_EXT.set(ext, [glyph, colour])
+
+/** SVG source of a file's pictogram, 14px: its kind from the extension, or a bare name's own word (Dockerfile, .env.local). */
+export function fileIconSvg(name: string): string {
+  const low = name.toLowerCase()
+  const kind =
+    low === 'dockerfile' || low.startsWith('dockerfile.')
+      ? BY_EXT.get('dockerfile')
+      : low === '.env' || low.startsWith('.env.')
+        ? BY_EXT.get('env')
+        : low.endsWith('-lock.json') || low.endsWith('.lock')
+          ? BY_EXT.get('lock')
+          : BY_EXT.get(low.slice(low.lastIndexOf('.') + 1))
+  const [glyph, colour] = kind ?? ['page', GREY]
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="${colour}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${GLYPHS[glyph]}</svg>`
+}
